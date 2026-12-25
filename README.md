@@ -98,3 +98,15 @@ docker run --rm -p 5000:5000 --env-file .env smarthire-ai
 - Set `CORS_ORIGINS` to the exact deployed frontend origin.
 - Set `RATE_LIMIT_STORAGE_URL` to Redis or another shared limiter backend.
 - Run `flask --app run.py db upgrade` before starting the application.
+
+## Live demo
+
+<video src="docs/demo/smarthire-live-demo.webm" controls width="720">
+  Your browser does not support the HTML video element.
+</video>
+
+![SmartHire dashboard](docs/demo/smarthire-dashboard.png)
+
+![Resume upload and skill extraction](docs/demo/smarthire-analysis.png)
+
+![Explainable compatibility matching](docs/demo/smarthire-matching.png)
