@@ -111,6 +111,14 @@ def test_security_headers(client):
     assert response.headers["X-Frame-Options"] == "DENY"
 
 
+def test_development_cors_origin(client):
+    response = client.get(
+        "/api/health",
+        headers={"Origin": "http://127.0.0.1:5174"},
+    )
+    assert response.headers["Access-Control-Allow-Origin"] == "http://127.0.0.1:5174"
+
+
 def test_account_deletion_removes_linked_data(client, app):
     registered = register(client, "linked@example.com")
     headers = auth_header(registered)
