@@ -3,6 +3,8 @@ import os
 
 from flask import Flask, jsonify
 from flask_cors import CORS
+from flask_jwt_extended.exceptions import JWTExtendedException
+from werkzeug.exceptions import TooManyRequests
 from backend import db, jwt, limiter, migrate
 from backend.auth.routes import auth_bp
 from backend.resumes.routes import resumes_bp
@@ -46,7 +48,11 @@ def create_app(config=None):
         if len(app.config["JWT_SECRET_KEY"]) < 32:
             raise RuntimeError("JWT_SECRET_KEY must be at least 32 characters.")
 
-    origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+    origins = [
+        origin.strip()
+        for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+        if origin.strip()
+    ]
     CORS(app, resources={r"/api/*": {"origins": origins}}, supports_credentials=True)
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
@@ -75,6 +81,14 @@ def create_app(config=None):
     def internal_error(error):
         app.logger.exception("Unhandled server error")
         return jsonify({"error": "Internal server error"}), 500
+
+    @app.errorhandler(TooManyRequests)
+    def rate_limited(error):
+        return jsonify({"error": "Too many requests. Please try again later."}), 429
+
+    @app.errorhandler(JWTExtendedException)
+    def invalid_token(error):
+        return jsonify({"error": "Authentication is required or has expired"}), 401
 
     with app.app_context():
         from backend import models  # noqa: F401

@@ -1,7 +1,7 @@
 from werkzeug.security import check_password_hash
 
 from backend import db
-from backend.models import User
+from backend.models import Analysis, JobDescription, Resume, User
 
 
 PASSWORD = "StrongPass123!"
@@ -109,3 +109,44 @@ def test_security_headers(client):
     response = client.get("/api/health")
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
+
+
+def test_account_deletion_removes_linked_data(client, app):
+    registered = register(client, "linked@example.com")
+    headers = auth_header(registered)
+
+    with app.app_context():
+        user = db.session.scalar(db.select(User).filter_by(email="linked@example.com"))
+        resume = Resume(
+            user_id=user.id,
+            original_name="resume.pdf",
+            mime_type="application/pdf",
+            byte_size=100,
+            extracted_text="Python",
+            structured_data={"skills": ["Python"]},
+        )
+        job = JobDescription(
+            user_id=user.id,
+            title="Python Developer",
+            text="Python experience required",
+            extracted_data={"skills": ["Python"]},
+        )
+        db.session.add_all([resume, job])
+        db.session.flush()
+        analysis = Analysis(
+            user_id=user.id,
+            resume_id=resume.id,
+            job_id=job.id,
+            score=75,
+            result={"score": 75},
+        )
+        db.session.add(analysis)
+        db.session.commit()
+
+    response = client.delete("/api/auth/me", headers=headers)
+    assert response.status_code == 200
+
+    with app.app_context():
+        assert db.session.scalar(db.select(db.func.count()).select_from(Resume)) == 0
+        assert db.session.scalar(db.select(db.func.count()).select_from(JobDescription)) == 0
+        assert db.session.scalar(db.select(db.func.count()).select_from(Analysis)) == 0
