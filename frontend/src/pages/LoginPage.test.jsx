@@ -2,7 +2,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { AuthProvider, useAuth } from '../auth/AuthContext'
+import { AuthProvider } from '../auth/AuthContext'
 import LoginPage from './LoginPage'
 
 vi.mock('../lib/api', () => ({

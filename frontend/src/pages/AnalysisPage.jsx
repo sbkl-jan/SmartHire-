@@ -55,32 +55,32 @@ export default function AnalysisPage() {
     } catch (requestError) {
       setError(requestError.response?.data?.error || 'Unable to compare resume and job.')
     }
+  }
 
-    const compareMultiple = async (event) => {
-      event.preventDefault()
-      setError('')
-      try {
-        const response = await api.post('/analysis/compare-multiple', {
-          resume_id: Number(resumeId),
-          job_ids: comparisonIds.map(Number),
-        })
-        setComparisons(response.data.comparisons)
-      } catch (requestError) {
-        setError(requestError.response?.data?.error || 'Unable to compare opportunities.')
-      }
-    }
-
-    const downloadReport = async (analysisId, format) => {
-      const response = await api.get(`/analysis/reports/${analysisId}.${format}`, {
-        responseType: 'blob',
+  const compareMultiple = async (event) => {
+    event.preventDefault()
+    setError('')
+    try {
+      const response = await api.post('/analysis/compare-multiple', {
+        resume_id: Number(resumeId),
+        job_ids: comparisonIds.map(Number),
       })
-      const url = URL.createObjectURL(response.data)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `smarthire-analysis-${analysisId}.${format}`
-      link.click()
-      URL.revokeObjectURL(url)
+      setComparisons(response.data.comparisons)
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || 'Unable to compare opportunities.')
     }
+  }
+
+  const downloadReport = async (analysisId, format) => {
+    const response = await api.get(`/analysis/reports/${analysisId}.${format}`, {
+      responseType: 'blob',
+    })
+    const url = URL.createObjectURL(response.data)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `smarthire-analysis-${analysisId}.${format}`
+    link.click()
+    URL.revokeObjectURL(url)
   }
 
   const matching = result?.result

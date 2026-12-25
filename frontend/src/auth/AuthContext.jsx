@@ -8,12 +8,11 @@ export function AuthProvider({ children }) {
     const saved = localStorage.getItem('smarthire_user')
     return saved ? JSON.parse(saved) : null
   })
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('smarthire_token')))
 
   useEffect(() => {
     const token = localStorage.getItem('smarthire_token')
     if (!token) {
-      setLoading(false)
       return
     }
 
