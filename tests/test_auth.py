@@ -103,3 +103,9 @@ def test_account_deletion(client):
     response = client.delete("/api/auth/me", headers=headers)
     assert response.status_code == 200
     assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+
+def test_security_headers(client):
+    response = client.get("/api/health")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"

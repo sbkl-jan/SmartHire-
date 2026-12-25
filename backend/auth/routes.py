@@ -9,14 +9,14 @@ from flask_jwt_extended import (
 )
 from marshmallow import ValidationError
 
-from backend import db, jwt
+from backend import db, jwt, limiter
 from backend.auth.schemas import (
     LoginSchema,
     PasswordChangeSchema,
     ProfileSchema,
     RegistrationSchema,
 )
-from backend.models import RevokedToken, User
+from backend.models import Analysis, JobDescription, Resume, RevokedToken, User
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -37,6 +37,7 @@ def validate_json(schema):
 
 
 @auth_bp.post("/register")
+@limiter.limit("10 per minute")
 def register():
     result = validate_json(RegistrationSchema())
     if isinstance(result, ValidationError):
@@ -56,6 +57,7 @@ def register():
 
 
 @auth_bp.post("/login")
+@limiter.limit("10 per minute")
 def login():
     result = validate_json(LoginSchema())
     if isinstance(result, ValidationError):
@@ -139,6 +141,9 @@ def delete_account():
     payload = get_jwt()
     expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
     db.session.add(RevokedToken(jti=payload["jti"], expires_at=expires_at))
+    db.session.execute(db.delete(Analysis).where(Analysis.user_id == user.id))
+    db.session.execute(db.delete(Resume).where(Resume.user_id == user.id))
+    db.session.execute(db.delete(JobDescription).where(JobDescription.user_id == user.id))
     db.session.delete(user)
     db.session.commit()
     return jsonify({"message": "Account deleted"}), 200

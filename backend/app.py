@@ -3,10 +3,7 @@ import os
 
 from flask import Flask, jsonify
 from flask_cors import CORS
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
-
-from backend import db, jwt, migrate
+from backend import db, jwt, limiter, migrate
 from backend.auth.routes import auth_bp
 from backend.resumes.routes import resumes_bp
 from backend.analysis.routes import analysis_bp
@@ -23,6 +20,8 @@ def create_app(config=None):
         ),
         JWT_ACCESS_TOKEN_EXPIRES=timedelta(minutes=30),
         JSON_SORT_KEYS=False,
+        RATELIMIT_STORAGE_URI=os.getenv("RATE_LIMIT_STORAGE_URL", "memory://"),
+        RATELIMIT_HEADERS_ENABLED=True,
     )
     if config:
         app.config.update(config)
@@ -31,12 +30,21 @@ def create_app(config=None):
     migrate.init_app(app, db)
     jwt.init_app(app)
 
-    limiter = Limiter(
-        key_func=get_remote_address,
-        app=app,
-        default_limits=["200 per hour"],
-        storage_uri=os.getenv("RATE_LIMIT_STORAGE_URL", "memory://"),
-    )
+    limiter.init_app(app)
+
+    if os.getenv("FLASK_ENV") == "production":
+        placeholder_secrets = {
+            "development-only-secret-change-me",
+            "development-only-jwt-secret-change-me",
+        }
+        if app.config["SECRET_KEY"] in placeholder_secrets:
+            raise RuntimeError("SECRET_KEY must be configured in production.")
+        if app.config["JWT_SECRET_KEY"] in placeholder_secrets:
+            raise RuntimeError("JWT_SECRET_KEY must be configured in production.")
+        if len(app.config["SECRET_KEY"]) < 32:
+            raise RuntimeError("SECRET_KEY must be at least 32 characters.")
+        if len(app.config["JWT_SECRET_KEY"]) < 32:
+            raise RuntimeError("JWT_SECRET_KEY must be at least 32 characters.")
 
     origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
     CORS(app, resources={r"/api/*": {"origins": origins}}, supports_credentials=True)
@@ -44,6 +52,16 @@ def create_app(config=None):
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(resumes_bp, url_prefix="/api/resumes")
     app.register_blueprint(analysis_bp, url_prefix="/api/analysis")
+
+    @app.after_request
+    def security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if os.getenv("FLASK_ENV") == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
 
     @app.get("/api/health")
     def health():
